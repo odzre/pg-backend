@@ -1,0 +1,449 @@
+openapi: 3.0.3
+info:
+  title: Payment Gateway API
+  version: 1.0.0
+  description: |
+    Public REST API untuk sistem Payment Gateway (QRIS/VA/Emoney).
+
+    ## Autentikasi
+    Semua endpoint publik (kecuali webhook) membutuhkan header `X-API-KEY`.
+    API key bisa dibuat lewat dashboard admin. Batas: 60 request/menit per key.
+
+    ## Envelope response
+    ```json
+    { "success": true,  "message": "...", "data": { } }
+    { "success": false, "message": "...", "errors": null }
+    ```
+servers:
+  - url: https://your-domain.com/api/v1
+    description: Production
+  - url: http://localhost:8000/api/v1
+    description: Local
+
+tags:
+  - name: Transaction
+  - name: Balance
+  - name: Settlement
+  - name: Webhook
+
+paths:
+  /transaction/create:
+    post:
+      tags: [Transaction]
+      summary: Buat transaksi QRIS baru
+      description: |
+        Membuat transaksi dengan status `pending` dan mengantrekan pembuatan QR.
+        Klien melakukan polling `GET /transaction/{reference}` sampai `qr_content`
+        tersedia.
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount:
+                  type: number
+                  format: double
+                  example: 10000
+                  description: Nominal pembayaran (Rupiah).
+                payment_method:
+                  type: string
+                  enum: [qris, va, emoney]
+                  default: qris
+      responses:
+        '201':
+          description: Transaksi berhasil dibuat (pending).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Transaction'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /transactions:
+    get:
+      tags: [Transaction]
+      summary: Daftar transaksi user (paginated)
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: Daftar transaksi.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/PaginatedTransactions'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /transaction/{reference}:
+    get:
+      tags: [Transaction]
+      summary: Cek status transaksi
+      parameters:
+        - $ref: '#/components/parameters/Reference'
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: Detail transaksi.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Transaction'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /balance:
+    get:
+      tags: [Balance]
+      summary: Cek saldo
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: Saldo user.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Balance'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /balance/mutations:
+    get:
+      tags: [Balance]
+      summary: Riwayat mutasi saldo
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: Daftar mutasi (paginated).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/PaginatedMutations'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /settlement/history:
+    get:
+      tags: [Settlement]
+      summary: Riwayat settlement
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: Daftar settlement (paginated).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/PaginatedSettlements'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /webhook/qris/callback:
+    post:
+      tags: [Webhook]
+      summary: Callback pembayaran QRIS (internal)
+      description: |
+        Dipanggil oleh provider pembayaran. Tidak memakai `X-API-KEY`; keabsahan
+        diverifikasi lewat signature (`X-SIGNATURE` + `X-TIMESTAMP`). Endpoint
+        idempotent — aman dipanggil ulang hingga 3x.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                partnerReferenceNo:
+                  type: string
+                transactionStatus:
+                  type: string
+                  enum: [SUCCESS, FAILED, EXPIRED]
+      responses:
+        '200':
+          description: Callback diproses.
+        '401':
+          description: Signature tidak valid.
+        '500':
+          description: Gagal memproses callback.
+
+  /webhook/va/callback:
+    post:
+      tags: [Webhook]
+      summary: Callback pembayaran Virtual Account (internal)
+      responses:
+        '200':
+          description: Callback diproses.
+        '401':
+          description: Signature tidak valid.
+
+  /webhook/emoney/callback:
+    post:
+      tags: [Webhook]
+      summary: Callback pembayaran E-money (internal)
+      responses:
+        '200':
+          description: Callback diproses.
+        '401':
+          description: Signature tidak valid.
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-KEY
+
+  parameters:
+    Reference:
+      name: reference
+      in: path
+      required: true
+      schema:
+        type: string
+      example: TXN-ABC123
+
+  responses:
+    Unauthorized:
+      description: API key tidak valid / tidak aktif.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    NotFound:
+      description: Data tidak ditemukan.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    ValidationError:
+      description: Validasi gagal.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+
+  schemas:
+    Envelope:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          nullable: true
+
+    ErrorEnvelope:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+        errors:
+          nullable: true
+
+    Transaction:
+      type: object
+      properties:
+        reference:
+          type: string
+        payment_method:
+          type: string
+          enum: [qris, va, emoney]
+        amount:
+          type: string
+          example: "10000.00"
+        fee:
+          type: string
+          example: "100.00"
+        net_amount:
+          type: string
+          example: "9900.00"
+        status:
+          type: string
+          enum: [pending, success, failed, expired]
+        qr_content:
+          type: string
+          nullable: true
+        qr_url:
+          type: string
+          nullable: true
+        virtual_account_no:
+          type: string
+          nullable: true
+        expired_at:
+          type: string
+          format: date-time
+          nullable: true
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    Balance:
+      type: object
+      properties:
+        balance:
+          type: string
+          example: "9900.00"
+
+    Mutation:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [credit, debit]
+        amount:
+          type: string
+        balance_before:
+          type: string
+        balance_after:
+          type: string
+        reference_type:
+          type: string
+          nullable: true
+        reference_id:
+          type: integer
+          nullable: true
+        note:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    Settlement:
+      type: object
+      properties:
+        id:
+          type: integer
+        total_transaction:
+          type: integer
+        total_amount:
+          type: string
+        total_fee:
+          type: string
+        net_settlement:
+          type: string
+        status:
+          type: string
+          enum: [pending, processing, success, failed]
+        scheduled_at:
+          type: string
+          format: date-time
+          nullable: true
+        processed_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    PaginatedTransactions:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
+        pagination:
+          type: object
+          properties:
+            current_page:
+              type: integer
+            last_page:
+              type: integer
+            per_page:
+              type: integer
+            total:
+              type: integer
+
+    PaginatedMutations:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Mutation'
+        pagination:
+          type: object
+          properties:
+            current_page:
+              type: integer
+            last_page:
+              type: integer
+            per_page:
+              type: integer
+            total:
+              type: integer
+
+    PaginatedSettlements:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Settlement'
+        pagination:
+          type: object
+          properties:
+            current_page:
+              type: integer
+            last_page:
+              type: integer
+            per_page:
+              type: integer
+            total:
+              type: integer

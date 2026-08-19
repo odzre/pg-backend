@@ -1,0 +1,164 @@
+{
+  "info": {
+    "name": "Payment Gateway API",
+    "description": "Koleksi endpoint publik Payment Gateway. Gunakan variabel `baseUrl` dan `apiKey`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {
+        "key": "key",
+        "value": "X-API-KEY",
+        "type": "string"
+      },
+      {
+        "key": "value",
+        "value": "{{apiKey}}",
+        "type": "string"
+      },
+      {
+        "key": "in",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000/api/v1"
+    },
+    {
+      "key": "apiKey",
+      "value": "PASTE_API_KEY_HERE"
+    },
+    {
+      "key": "reference",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Transaction",
+      "item": [
+        {
+          "name": "Create Transaction",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.success && json.data && json.data.reference) {",
+                  "    pm.collectionVariables.set('reference', json.data.reference);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"amount\": 10000,\n    \"payment_method\": \"qris\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/transaction/create",
+              "host": ["{{baseUrl}}"],
+              "path": ["transaction", "create"]
+            }
+          }
+        },
+        {
+          "name": "Check Transaction Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/transaction/{{reference}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["transaction", "{{reference}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Balance",
+      "item": [
+        {
+          "name": "Get Balance",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/balance",
+              "host": ["{{baseUrl}}"],
+              "path": ["balance"]
+            }
+          }
+        },
+        {
+          "name": "Balance Mutations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/balance/mutations",
+              "host": ["{{baseUrl}}"],
+              "path": ["balance", "mutations"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Settlement",
+      "item": [
+        {
+          "name": "Settlement History",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/settlement/history",
+              "host": ["{{baseUrl}}"],
+              "path": ["settlement", "history"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Webhook (internal, signature)",
+      "item": [
+        {
+          "name": "QRIS Callback",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-TIMESTAMP", "value": "2026-08-19T12:00:00+07:00" },
+              { "key": "X-SIGNATURE", "value": "<signature-hmac-sha512>" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"partnerReferenceNo\": \"{{reference}}\",\n    \"transactionStatus\": \"SUCCESS\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/webhook/qris/callback",
+              "host": ["{{baseUrl}}"],
+              "path": ["webhook", "qris", "callback"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
