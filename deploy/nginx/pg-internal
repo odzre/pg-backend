@@ -1,0 +1,36 @@
+# Entrypoint internal Laravel — HANYA bisa diakses proses di dalam VPS ini.
+# Dipakai oleh Next.js frontend (pg-frontend) untuk memanggil API v1.
+# Tidak pernah diekspos ke internet (listen 127.0.0.1 saja).
+server {
+    listen 127.0.0.1:8081;
+    server_name pg-internal;
+
+    root /var/www/pg-backend/public;
+    index index.php;
+
+    charset utf-8;
+
+    client_max_body_size 20m;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location = /favicon.ico { access_log off; log_not_found off; }
+    location = /robots.txt  { access_log off; log_not_found off; }
+
+    error_page 404 /index.php;
+
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/run/php/php-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+
+    access_log off;
+}

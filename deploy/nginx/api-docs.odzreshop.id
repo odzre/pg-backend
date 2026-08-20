@@ -1,0 +1,43 @@
+server {
+    server_name api-docs.odzreshop.id;
+
+    root /var/www/api-docs;
+    index index.html;
+
+    add_header X-Content-Type-Options "nosniff";
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    location = /openapi.yaml {
+        default_type text/yaml;
+    }
+
+    location = /postman-collection.json {
+        default_type application/json;
+    }
+
+    access_log off;
+
+    listen [::]:443 ssl; # managed by Certbot
+    listen 443 ssl; # managed by Certbot
+    ssl_certificate /etc/letsencrypt/live/api-docs.odzreshop.id/fullchain.pem; # managed by Certbot
+    ssl_certificate_key /etc/letsencrypt/live/api-docs.odzreshop.id/privkey.pem; # managed by Certbot
+    include /etc/letsencrypt/options-ssl-nginx.conf; # managed by Certbot
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem; # managed by Certbot
+
+}
+server {
+    if ($host = api-docs.odzreshop.id) {
+        return 301 https://$host$request_uri;
+    } # managed by Certbot
+
+
+    listen 80;
+    listen [::]:80;
+    server_name api-docs.odzreshop.id;
+    return 404; # managed by Certbot
+
+
+}
