@@ -22,3 +22,6 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+# Frontend Next.js — repo terpisah (odzre/pg-fronted)
+/pg-fronted
