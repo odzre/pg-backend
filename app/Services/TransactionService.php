@@ -141,7 +141,7 @@ class TransactionService
     protected function buildQrisPayload(Transaction $transaction): array
     {
         $callbackUrl = rtrim((string) config('payment.callback.base_url', ''), '/')
-            .config('payment.callback.qris_path');
+            .config('payment.callback.path', '/api/v2/webhook');
 
         return [
             'partnerReferenceNo' => $transaction->partner_reference_no,

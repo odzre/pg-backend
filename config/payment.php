@@ -96,6 +96,11 @@ return [
 
     'callback' => [
         'base_url' => env('PAYMENT_CALLBACK_BASE_URL', env('APP_URL')),
+
+        // Webhook tunggal (API v2) untuk semua channel: qris, va, emoney.
+        'path' => '/api/v2/webhook',
+
+        // Legacy (API v1) — per-channel callback paths.
         'qris_path' => '/api/v1/webhook/qris/callback',
         'va_path' => '/api/v1/webhook/va/callback',
         'emoney_path' => '/api/v1/webhook/emoney/callback',

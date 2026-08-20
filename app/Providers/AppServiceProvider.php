@@ -22,9 +22,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Default API rate limiter (per IP, used by the `api` middleware group).
+        // Default API rate limiter (per IP). Angka besar karena traffic frontend
+        // internal datang dari satu IP (127.0.0.1 via pg-internal); proteksi
+        // utama tetap auth per-user + rate limit per API key (60/menit).
         RateLimiter::for('api', function (Request $request) {
-            return Limit::perMinute(120)->by($request->ip());
+            return Limit::perMinute(600)->by($request->ip());
         });
     }
 }

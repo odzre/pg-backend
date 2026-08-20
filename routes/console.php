@@ -37,3 +37,6 @@ try {
 Schedule::job(new ProcessDailySettlementJob())
     ->dailyAt($settlementTime)
     ->timezone('Asia/Jakarta');
+
+// Bersihkan token login (Sanctum) yang sudah kedaluwarsa — harian.
+Schedule::command('sanctum:prune-expired')->daily();

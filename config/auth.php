@@ -20,6 +20,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Token TTL
+    |--------------------------------------------------------------------------
+    |
+    | Masa berlaku token login (Sanctum) dalam hari. Setelah masa ini
+    | habis, token otomatis ditolak (401) dan user harus login ulang.
+    | API key (X-API-KEY) TIDAK terpengaruh — permanen sampai di-revoke.
+    |
+    */
+
+    'token_ttl_days' => env('AUTH_TOKEN_TTL_DAYS', 7),
+
+    /*
+    |--------------------------------------------------------------------------
     | Authentication Guards
     |--------------------------------------------------------------------------
     |

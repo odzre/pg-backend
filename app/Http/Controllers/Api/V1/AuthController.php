@@ -31,7 +31,7 @@ class AuthController extends Controller
 
         $this->wallet->getOrCreate($user->id);
 
-        $token = $user->createToken('api')->plainTextToken;
+        $token = $this->issueToken($user);
 
         return $this->success([
             'token' => $token,
@@ -51,7 +51,7 @@ class AuthController extends Controller
             return $this->error('Akun tidak aktif.', 403);
         }
 
-        $token = $user->createToken('api')->plainTextToken;
+        $token = $this->issueToken($user);
 
         return $this->success([
             'token' => $token,
@@ -69,6 +69,18 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         return $this->success($this->userPayload($request->user()), 'OK');
+    }
+
+    /**
+     * Terbitkan token Sanctum dengan masa berlaku sesuai config
+     * (AUTH_TOKEN_TTL_DAYS, default 7 hari). Setelah itu token ditolak
+     * otomatis oleh Sanctum dan user harus login ulang.
+     */
+    protected function issueToken(User $user): string
+    {
+        $ttlDays = max(1, (int) config('auth.token_ttl_days', 7));
+
+        return $user->createToken('api', ['*'], now()->addDays($ttlDays))->plainTextToken;
     }
 
     protected function userPayload(User $user): array
